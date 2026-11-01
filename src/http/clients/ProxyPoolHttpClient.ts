@@ -22,13 +22,17 @@ export type UndiciProxyServer = ProxyServer & {
     readonly unhealthy: boolean,
     readonly unhealthySince?: Date,
     readonly lastChecked?: Date,
-    readonly lastReferenceRttMs?: number
+    readonly lastReferenceRttMs?: number,
+    readonly consecutiveRequestFailures?: number,
   }
 }
 
 @singleton()
 export default class ProxyPoolHttpClient extends SimpleHttpClient {
   public readonly proxyPool: RoundRobinProxyPool<UndiciProxyServer>;
+  private static readonly CONSECUTIVE_REQUEST_FAILURES_UNTIL_UNHEALTHY = 3;
+  private static readonly PROXY_FAILURE_ERROR_CODES = new Set(['UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET']);
+
   private readonly retriesOnProxyError = 0;
   private usedAtLeastOneTime = false;
 
@@ -83,13 +87,8 @@ export default class ProxyPoolHttpClient extends SimpleHttpClient {
         throw err;
       }
 
-      if (this.isSocketError(err)) {
-        proxy.health = {
-          ...proxy.health,
-          unhealthy: true,
-          unhealthySince: proxy.health.unhealthySince ?? new Date(),
-          lastChecked: new Date(),
-        };
+      if (this.isProxyFailure(err)) {
+        this.recordRequestFailure(proxy, this.isSocketError(err));
       }
 
       SentrySdk.logAndCaptureWarning(`Failed to request '${request.url}' with proxy '${proxy.displayName}': ${err.message}`, { err });
@@ -98,6 +97,10 @@ export default class ProxyPoolHttpClient extends SimpleHttpClient {
       }
 
       throw new Error(`Failed to request '${request.url}' using proxies (no more retries left): ${err.message}`, { cause: err });
+    }
+
+    if (proxy.health.consecutiveRequestFailures) {
+      proxy.health = { ...proxy.health, consecutiveRequestFailures: 0 };
     }
 
     const httpResponse = await HttpResponse.fromUndiciResponse(response);
@@ -180,6 +183,25 @@ export default class ProxyPoolHttpClient extends SimpleHttpClient {
       return err.message.includes('ECONNREFUSED');
     }
     return false;
+  }
+
+  private isProxyFailure(err: unknown): boolean {
+    return err instanceof SocksClientError || ProxyPoolHttpClient.PROXY_FAILURE_ERROR_CODES.has((err as { code?: unknown })?.code as string);
+  }
+
+  private recordRequestFailure(proxy: UndiciProxyServer, markUnhealthyImmediately: boolean): void {
+    const consecutiveRequestFailures = (proxy.health.consecutiveRequestFailures ?? 0) + 1;
+    const unhealthy = proxy.health.unhealthy
+      || markUnhealthyImmediately
+      || consecutiveRequestFailures >= ProxyPoolHttpClient.CONSECUTIVE_REQUEST_FAILURES_UNTIL_UNHEALTHY;
+
+    proxy.health = {
+      ...proxy.health,
+      unhealthy,
+      unhealthySince: unhealthy ? (proxy.health.unhealthySince ?? new Date()) : undefined,
+      lastChecked: new Date(),
+      consecutiveRequestFailures,
+    };
   }
 
   private createHttpProxy(proxy: ProxyServer): UndiciProxyServer {
