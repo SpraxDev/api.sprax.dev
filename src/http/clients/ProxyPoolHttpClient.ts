@@ -108,6 +108,13 @@ export default class ProxyPoolHttpClient extends SimpleHttpClient {
     return httpResponse;
   }
 
+  protected getDefaultAgentOptions(): Undici.Agent.Options {
+    return {
+      ...super.getDefaultAgentOptions(),
+      allowH2: false,
+    };
+  }
+
   protected selectDispatcher(request: HttpRequest): Undici.Dispatcher {
     const skipIpv6Only = request.requestFlowPersistentData['skipIpv6Only'];
 

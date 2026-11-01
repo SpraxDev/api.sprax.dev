@@ -17,12 +17,12 @@ export default class SocksProxyAgentFactory {
   create(proxy: SocksProxyServer, agentOptions: Omit<Undici.Agent.Options, 'connect'>): Undici.Agent {
     return new Undici.Agent({
       ...agentOptions,
-      connect: this.createConnector(proxy),
+      connect: this.createConnector(proxy, agentOptions.allowH2),
     });
   }
 
-  private createConnector(proxy: SocksProxyServer): Undici.buildConnector.connector {
-    const undiciConnect = Undici.buildConnector({ timeout: proxy.socksProxyOptions.timeout });
+  private createConnector(proxy: SocksProxyServer, allowH2: boolean | undefined): Undici.buildConnector.connector {
+    const undiciConnect = Undici.buildConnector({ timeout: proxy.socksProxyOptions.timeout, allowH2 });
 
     return async (options, callback): Promise<void> => {
       const destinationIp = options.hostname;
