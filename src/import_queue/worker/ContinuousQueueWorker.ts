@@ -2,7 +2,6 @@ import type * as PrismaClient from '../../database/prisma-client/client.js';
 import { singleton } from 'tsyringe';
 import AppConfiguration from '../../config/AppConfiguration.js';
 import DatabaseClient from '../../database/DatabaseClient.js';
-import ProxyServerConfigurationProvider from '../../net/proxy/ProxyServerConfigurationProvider.js';
 import TaskScheduler from '../../task_queue/TaskScheduler.js';
 import SentrySdk from '../../util/SentrySdk.js';
 import Arbeitsbeschaffungsmassnahme from './Arbeitsbeschaffungsmassnahme.js';
@@ -11,6 +10,7 @@ import SkinImageProcessor from './payload_processors/SkinImageProcessor.js';
 import UpdateThirdPartyCapesProcessor from './payload_processors/UpdateThirdPartyCapesProcessor.js';
 import UsernameProcessor from './payload_processors/UsernameProcessor.js';
 import UuidProcessor from './payload_processors/UuidProcessor.js';
+import { deriveWorkerSchedule } from './WorkerSchedule.js';
 
 @singleton()
 export default class ContinuousQueueWorker {
@@ -22,9 +22,10 @@ export default class ContinuousQueueWorker {
     'UUID_UPDATE_THIRD_PARTY_CAPES',
   ];
 
+  private static readonly TASK_BUFFER_SIZE = 50;
+
   private ticksRunning = 0;
   private bufferedTasks: PrismaClient.ImportTask[] = [];
-  private taskBufferSize = 30;
   private inflightBufferedTaskUpdate: Promise<PrismaClient.ImportTask | null> | null = null;
   private nextPayloadTypeIndexToBuffer = 0;
   private ticksProcessedSinceLastReport = 0;
@@ -38,23 +39,13 @@ export default class ContinuousQueueWorker {
     private readonly usernameProcessor: UsernameProcessor,
     private readonly skinImageProcessor: SkinImageProcessor,
     private readonly updateThirdPartyCapesProcessor: UpdateThirdPartyCapesProcessor,
-    private readonly proxyServerConfigurationProvider: ProxyServerConfigurationProvider,
     private readonly appConfiguration: AppConfiguration,
   ) {
   }
 
   async start(): Promise<void> {
-    let delay = 2500;
-    if (this.appConfiguration.config.workerTickIntervalDynamic) {
-      delay = 2000 / Math.max(this.proxyServerConfigurationProvider.getProxyServers().length, 1);
-    }
-    const averageTicksPerMinute = Math.round(60000 / delay);
-    this.taskBufferSize = Math.max(50, Math.min(averageTicksPerMinute / 3, 50));
-
-    let maxConcurrentTicks = 1;
-    if (this.appConfiguration.config.workerTickIntervalDynamic) {
-      maxConcurrentTicks = this.proxyServerConfigurationProvider.getProxyServers().length;
-    }
+    const tasksPerMinute = this.appConfiguration.config.importTasksPerMinute;
+    const { tickIntervalMs, maxConcurrentTicks } = deriveWorkerSchedule(tasksPerMinute);
 
     this.taskScheduler.runRepeating(() => {
       if (this.ticksRunning >= maxConcurrentTicks) {
@@ -65,14 +56,14 @@ export default class ContinuousQueueWorker {
       this.tick()
         .catch(SentrySdk.logAndCaptureError)
         .finally(() => --this.ticksRunning);
-    }, delay);
+    }, tickIntervalMs);
 
     this.taskScheduler.runRepeating(() => {
       console.log(`Current worker speed: ${this.ticksProcessedSinceLastReport}/min`);
       this.ticksProcessedSinceLastReport = 0;
     }, 60 * 1000);
 
-    console.log(`Estimating ${averageTicksPerMinute} ticks/minute for the queue worker (delay=${delay}ms)`);
+    console.log(`Queue worker target: ${tasksPerMinute} tasks/min (tick every ${tickIntervalMs} ms, up to ${maxConcurrentTicks} concurrent)`);
   }
 
   private async tick(): Promise<void> {
@@ -142,7 +133,7 @@ export default class ContinuousQueueWorker {
           payloadType: ContinuousQueueWorker.PAYLOAD_TYPES_TO_PROCESS[this.nextPayloadTypeIndexToBuffer],
         },
         orderBy: { createdAt: 'asc' },
-        take: this.taskBufferSize,
+        take: ContinuousQueueWorker.TASK_BUFFER_SIZE,
       });
 
       this.nextPayloadTypeIndexToBuffer = (this.nextPayloadTypeIndexToBuffer + 1) % ContinuousQueueWorker.PAYLOAD_TYPES_TO_PROCESS.length;
