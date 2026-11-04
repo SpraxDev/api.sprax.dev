@@ -134,7 +134,7 @@ export default class ProxyPoolHttpClient extends SimpleHttpClient {
       if (SimpleHttpClient.DEBUG_LOGGING) {
         console.debug(`[ProxyPoolHttpClient] << Status ${event.response.statusCode} with ${event.response.body.length} bytes`);
       }
-      this.metrics.collectOutgoingHttpRequest(event.request.options.method, event.request.url, event.response.statusCode);
+      this.metrics.collectOutgoingHttpRequest(event.request.options.method, event.request.url, event.response.statusCode, 'gateway');
     });
   }
 
