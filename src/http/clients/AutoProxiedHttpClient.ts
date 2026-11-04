@@ -7,14 +7,15 @@ import {
 } from '@spraxdev/node-commons/http';
 import { singleton } from 'tsyringe';
 import { Dispatcher } from 'undici';
+import AppConfiguration from '../../config/AppConfiguration.js';
 import SentrySdk from '../../util/SentrySdk.js';
-import ResolvedToNonUnicastIpError from '../dns/errors/ResolvedToNonUnicastIpError.js';
-import ProxyPoolHttpClient from './ProxyPoolHttpClient.js';
+import EgressGatewayHttpClient from './EgressGatewayHttpClient.js';
+import EgressGatewayUnreachableError from './errors/EgressGatewayUnreachableError.js';
 import SimpleHttpClient from './SimpleHttpClient.js';
 
 @singleton()
 export default class AutoProxiedHttpClient extends HttpClient {
-  private static readonly HOSTS_THAT_DO_NOT_REQUIRE_A_PROXY = [
+  private static readonly DIRECT_FAILOVER_HOSTS = [
     'api.minecraftservices.com',
     'sessionserver.mojang.com',
     'textures.minecraft.net',
@@ -26,63 +27,20 @@ export default class AutoProxiedHttpClient extends HttpClient {
     's.optifine.net',
   ];
 
-  private nextNonProxyRequest = 0;
-
   constructor(
-    private readonly proxyPoolHttpClient: ProxyPoolHttpClient,
+    private readonly appConfiguration: AppConfiguration,
     private readonly simpleHttpClient: SimpleHttpClient,
+    private readonly egressGatewayHttpClient: EgressGatewayHttpClient,
   ) {
     super();
   }
 
-  async get(url: string, options?: GetRequestOptions, triesLeft = 2): Promise<HttpResponse> {
-    let httpClient = 'SimpleHttpClient';
-    try {
-      if (this.shouldRequestThroughProxy(url)) {
-        httpClient = 'ProxyPoolHttpClient';
-        --this.nextNonProxyRequest;
-        return await this.proxyPoolHttpClient.get(url, options);
-      }
-
-      this.nextNonProxyRequest = this.proxyPoolHttpClient.proxyCount;
-      return await this.simpleHttpClient.get(url, options);
-    } catch (err: any) {
-      if (err instanceof ResolvedToNonUnicastIpError) {
-        throw err;
-      }
-
-      SentrySdk.logAndCaptureWarning(`Failed to request '${url}' using ${httpClient}: ${err.message}`, { err });
-      if (triesLeft > 0) {
-        return this.get(url, options, triesLeft - 1);
-      }
-
-      throw new Error(`Failed to request '${url}': ${err.message}`, { cause: err });
-    }
+  get(url: string, options?: GetRequestOptions): Promise<HttpResponse> {
+    return this.send(url, (client) => client.get(url, options));
   }
 
-  async post(url: string, options?: PostRequestOptions, triesLeft = 2): Promise<HttpResponse> {
-    let httpClient = 'SimpleHttpClient';
-    try {
-      if (this.shouldRequestThroughProxy(url)) {
-        httpClient = 'ProxyPoolHttpClient';
-        --this.nextNonProxyRequest;
-        return await this.proxyPoolHttpClient.post(url, options);
-      }
-
-      this.nextNonProxyRequest = this.proxyPoolHttpClient.proxyCount;
-      return await this.simpleHttpClient.post(url, options);
-    } catch (err: any) {
-      if (err instanceof ResolvedToNonUnicastIpError) {
-        throw err;
-      }
-
-      SentrySdk.logAndCaptureWarning(`Failed to request '${url}' using ${httpClient}: ${err.message}`, { err });
-      if (triesLeft > 0) {
-        return this.post(url, options, triesLeft - 1);
-      }
-
-      throw new Error(`Failed to request '${url}': ${err.message}`, { cause: err });
-    }
+  post(url: string, options?: PostRequestOptions): Promise<HttpResponse> {
+    return this.send(url, (client) => client.post(url, options));
   }
 
   protected async request(_request: HttpRequest): Promise<HttpResponse> {
@@ -97,15 +55,26 @@ export default class AutoProxiedHttpClient extends HttpClient {
     throw new Error('This method should never be called on this class');
   }
 
-  private shouldRequestThroughProxy(url: string): boolean {
-    if (this.proxyPoolHttpClient.proxyCount <= 0) {
-      return false;
+  private async send(url: string, perform: (client: HttpClient) => Promise<HttpResponse>): Promise<HttpResponse> {
+    if (this.appConfiguration.config.egressMode === 'direct') {
+      return perform(this.simpleHttpClient);
     }
-    return this.nextNonProxyRequest > 0 || this.doesHostRequireProxy(url);
+
+    try {
+      return await perform(this.egressGatewayHttpClient);
+    } catch (err: any) {
+      if (!this.mayFailOverToDirect(err, url)) {
+        throw err;
+      }
+
+      SentrySdk.logAndCaptureWarning(`Egress gateway unreachable, fetching '${url}' directly: ${err.message}`, { err });
+      return perform(this.simpleHttpClient);
+    }
   }
 
-  private doesHostRequireProxy(url: string): boolean {
-    const hostname = new URL(url).hostname;
-    return !AutoProxiedHttpClient.HOSTS_THAT_DO_NOT_REQUIRE_A_PROXY.includes(hostname);
+  private mayFailOverToDirect(err: unknown, url: string): boolean {
+    return err instanceof EgressGatewayUnreachableError
+      && this.appConfiguration.config.egressDirectFailover
+      && AutoProxiedHttpClient.DIRECT_FAILOVER_HOSTS.includes(new URL(url).hostname);
   }
 }

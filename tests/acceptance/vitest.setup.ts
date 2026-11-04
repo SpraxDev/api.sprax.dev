@@ -5,9 +5,8 @@ import AppConfiguration from '../../src/config/AppConfiguration.js';
 import DatabaseClient from '../../src/database/DatabaseClient.js';
 import QuestDbClient from '../../src/database/QuestDbClient.js';
 import AutoProxiedHttpClient from '../../src/http/clients/AutoProxiedHttpClient.js';
-import ProxyPoolHttpClient from '../../src/http/clients/ProxyPoolHttpClient.js';
+import EgressGatewayHttpClient from '../../src/http/clients/EgressGatewayHttpClient.js';
 import SimpleHttpClient from '../../src/http/clients/SimpleHttpClient.js';
-import SocksProxyAgentFactory from '../../src/http/clients/SocksProxyAgentFactory.js';
 import CachedDnsResolver from '../../src/http/dns/resolver/CachedDnsResolver.js';
 import DnsResolver from '../../src/http/dns/resolver/DnsResolver.js';
 import UnicastOnlyDnsResolver from '../../src/http/dns/resolver/UnicastOnlyDnsResolver.js';
@@ -39,8 +38,6 @@ import MinecraftSkinTypeDetector from '../../src/minecraft/skin/MinecraftSkinTyp
 import LegacyMinecraft3DRenderer from '../../src/minecraft/skin/renderer/LegacyMinecraft3DRenderer.js';
 import SkinImage2DRenderer from '../../src/minecraft/skin/renderer/SkinImage2DRenderer.js';
 import ThirdPartyMinecraftApiClient from '../../src/minecraft/ThirdPartyMinecraftApiClient.js';
-import ProxyServerConfigurationProvider from '../../src/net/proxy/ProxyServerConfigurationProvider.js';
-import SocksProxyServerConnector from '../../src/net/proxy/SocksProxyServerConnector.js';
 import ProxyPoolHttpClientHealthcheckTask from '../../src/task_queue/tasks/ProxyPoolHttpClientHealthcheckTask.js';
 import CacheHeaderHelper from '../../src/util/http/CacheHeaderHelper.js';
 import MinecraftApiV1LegacyHelper from '../../src/util/http/MinecraftApiV1LegacyHelper.js';
@@ -71,6 +68,11 @@ beforeEach(async () => {
     config: {
       serverPort: 8087,
       proxyServerUris: '',
+      egressMode: 'direct',
+      egressGatewayUrl: '',
+      egressGatewaySocks5: '',
+      egressDirectFailover: false,
+      importTasksPerMinute: 24,
     },
   }));
 
@@ -80,16 +82,9 @@ beforeEach(async () => {
 
   const metrics = new Metrics();
   const autoProxiedHttpClient = new AutoProxiedHttpClient(
-    new ProxyPoolHttpClient(
-      new ProxyServerConfigurationProvider([]),
-      new SocksProxyAgentFactory(
-        container.resolve(UnicastOnlyDnsResolver),
-        new SocksProxyServerConnector(),
-      ),
-      new CachedDnsResolver(new DnsResolver()),
-      metrics,
-    ),
-    new SimpleHttpClient(new Metrics()),
+    container.resolve(AppConfiguration),
+    new SimpleHttpClient(metrics),
+    new EgressGatewayHttpClient(container.resolve(AppConfiguration), 'web', metrics),
   );
   const minecraftProfileService = new MinecraftProfileService(
     new MinecraftProfileCache(container.resolve(DatabaseClient)),
