@@ -16,9 +16,7 @@ describe('AppConfiguration', () => {
     expect(config.config).toEqual<AppConfig>({
       serverInterface: '0.0.0.0',
       serverPort: 8087,
-      proxyServerUris: '',
       questDbMetricsConfig: '',
-      workerTickIntervalDynamic: false,
       egressMode: 'direct',
       egressGatewayUrl: '',
       egressGatewaySocks5: '',
@@ -32,7 +30,7 @@ describe('AppConfiguration', () => {
     expect(Object.isFrozen(config.config)).toBe(true);
     expect(Object.isFrozen(config.config.serverInterface)).toBe(true);
     expect(Object.isFrozen(config.config.serverPort)).toBe(true);
-    expect(Object.isFrozen(config.config.proxyServerUris)).toBe(true);
+    expect(Object.isFrozen(config.config.egressGatewayUrl)).toBe(true);
     expect(Object.isFrozen(config.config.questDbMetricsConfig)).toBe(true);
   });
 
@@ -43,9 +41,7 @@ describe('AppConfiguration', () => {
     expect(config.config).toEqual<AppConfig>({
       serverInterface: interfaceValue,
       serverPort: 8087,
-      proxyServerUris: '',
       questDbMetricsConfig: '',
-      workerTickIntervalDynamic: false,
       egressMode: 'direct',
       egressGatewayUrl: '',
       egressGatewaySocks5: '',
@@ -61,31 +57,7 @@ describe('AppConfiguration', () => {
     expect(config.config).toEqual<AppConfig>({
       serverInterface: '0.0.0.0',
       serverPort: 8087,
-      proxyServerUris: '',
       questDbMetricsConfig: '',
-      workerTickIntervalDynamic: false,
-      egressMode: 'direct',
-      egressGatewayUrl: '',
-      egressGatewaySocks5: '',
-      egressDirectFailover: false,
-      importTasksPerMinute: 24,
-    });
-  });
-
-  test.each([
-    '',
-    'socks5://[::1]:1080',
-    'https://localhost?name=test,socks5://[::1]:1081',
-  ])('Configured valid proxy server uris: %s', (proxyServerUris: string) => {
-    process.env.PROXY_SERVER_URIS = proxyServerUris;
-
-    const config = new AppConfiguration();
-    expect(config.config).toEqual<AppConfig>({
-      serverInterface: '0.0.0.0',
-      serverPort: 8087,
-      proxyServerUris,
-      questDbMetricsConfig: '',
-      workerTickIntervalDynamic: false,
       egressMode: 'direct',
       egressGatewayUrl: '',
       egressGatewaySocks5: '',
@@ -104,33 +76,7 @@ describe('AppConfiguration', () => {
     expect(config.config).toEqual<AppConfig>({
       serverInterface: '0.0.0.0',
       serverPort: 8087,
-      proxyServerUris: '',
       questDbMetricsConfig,
-      workerTickIntervalDynamic: false,
-      egressMode: 'direct',
-      egressGatewayUrl: '',
-      egressGatewaySocks5: '',
-      egressDirectFailover: false,
-      importTasksPerMinute: 24,
-    });
-  });
-
-  test.each([
-    ['', false],
-    ['0', false],
-    ['false', false],
-    ['true', false],
-    ['1', true],
-  ])('Configured workerTickIntervalDynamic: %s', (value: string, expectedValue: boolean) => {
-    process.env.WORKER_TICK_INTERVAL_DYNAMIC = value;
-
-    const config = new AppConfiguration();
-    expect(config.config).toEqual<AppConfig>({
-      serverInterface: '0.0.0.0',
-      serverPort: 8087,
-      proxyServerUris: '',
-      questDbMetricsConfig: '',
-      workerTickIntervalDynamic: expectedValue,
       egressMode: 'direct',
       egressGatewayUrl: '',
       egressGatewaySocks5: '',
@@ -140,11 +86,11 @@ describe('AppConfiguration', () => {
   });
 
   test('configure object frozen recursively', () => {
-    process.env.PROXY_SERVER_URIS = ['abc'] as any; // hacky because currently, the config is not nested
+    process.env.SPRAXAPI_EGRESS_GATEWAY_URL = ['abc'] as any; // hacky because currently, the config is not nested
 
     const config = new AppConfiguration();
     expect(Object.isFrozen(config.config)).toBe(true);
-    expect(Object.isFrozen(config.config.proxyServerUris)).toBe(true);
+    expect(Object.isFrozen(config.config.egressGatewayUrl)).toBe(true);
   });
   describe('egress configuration', () => {
     test('Reads a gateway deployment', () => {

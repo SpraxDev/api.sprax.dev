@@ -3,7 +3,6 @@ import { container } from 'tsyringe';
 import { mockDeep } from 'vitest-mock-extended';
 import AppConfiguration from '../../src/config/AppConfiguration.js';
 import DatabaseClient from '../../src/database/DatabaseClient.js';
-import QuestDbClient from '../../src/database/QuestDbClient.js';
 import AutoProxiedHttpClient from '../../src/http/clients/AutoProxiedHttpClient.js';
 import EgressGatewayHttpClient from '../../src/http/clients/EgressGatewayHttpClient.js';
 import SimpleHttpClient from '../../src/http/clients/SimpleHttpClient.js';
@@ -38,7 +37,6 @@ import MinecraftSkinTypeDetector from '../../src/minecraft/skin/MinecraftSkinTyp
 import LegacyMinecraft3DRenderer from '../../src/minecraft/skin/renderer/LegacyMinecraft3DRenderer.js';
 import SkinImage2DRenderer from '../../src/minecraft/skin/renderer/SkinImage2DRenderer.js';
 import ThirdPartyMinecraftApiClient from '../../src/minecraft/ThirdPartyMinecraftApiClient.js';
-import ProxyPoolHttpClientHealthcheckTask from '../../src/task_queue/tasks/ProxyPoolHttpClientHealthcheckTask.js';
 import CacheHeaderHelper from '../../src/util/http/CacheHeaderHelper.js';
 import MinecraftApiV1LegacyHelper from '../../src/util/http/MinecraftApiV1LegacyHelper.js';
 import MinecraftProfileByNameOrIdProvider from '../../src/util/http/MinecraftProfileByNameOrIdProvider.js';
@@ -67,7 +65,6 @@ beforeEach(async () => {
   container.registerInstance<AppConfiguration>(AppConfiguration, mockDeep<AppConfiguration>({
     config: {
       serverPort: 8087,
-      proxyServerUris: '',
       egressMode: 'direct',
       egressGatewayUrl: '',
       egressGatewaySocks5: '',
@@ -77,7 +74,6 @@ beforeEach(async () => {
   }));
 
   // We need to do this because tsyringe does not work with vitest – Hopefully we can get rid of this in the future ,_,
-  container.registerInstance(ProxyPoolHttpClientHealthcheckTask, new ProxyPoolHttpClientHealthcheckTask(new QuestDbClient(container.resolve(AppConfiguration))));
   container.registerInstance(UnicastOnlyDnsResolver, new UnicastOnlyDnsResolver(new CachedDnsResolver(new DnsResolver())));
 
   const metrics = new Metrics();

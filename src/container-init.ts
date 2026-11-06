@@ -25,18 +25,6 @@ container.register<TcpConnectionFactory>(ContainerTokens.TCP_CONNECTION_FACTORY,
   }),
 });
 
-container.register('value.proxy_server_uris', {
-  useFactory: (container): string[] => {
-    return container
-      .resolve(AppConfiguration)
-      .config
-      .proxyServerUris
-      .split(',')
-      .map(uri => uri.trim())
-      .filter(uri => uri !== '');
-  },
-});
-
 async function recursiveAutoLoad(relativePath: string): Promise<Promise<void>[]> {
   const __dirname = Url.fileURLToPath(new URL('.', import.meta.url));
   const absolutePath = Path.join(__dirname, relativePath);

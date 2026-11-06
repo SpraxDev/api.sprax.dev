@@ -5,7 +5,6 @@ export type EgressMode = 'direct' | 'gateway';
 export type AppConfig = {
   serverInterface: string;
   serverPort: number;
-  proxyServerUris: string;
   questDbMetricsConfig: string;
 
   egressMode: EgressMode;
@@ -14,7 +13,6 @@ export type AppConfig = {
   egressDirectFailover: boolean;
 
   importTasksPerMinute: number;
-  workerTickIntervalDynamic: boolean;
 };
 
 @singleton()
@@ -25,7 +23,6 @@ export default class AppConfiguration {
     const config: AppConfig = {
       serverInterface: process.env.SPRAXAPI_SERVER_INTERFACE ?? '0.0.0.0',
       serverPort: Number.parseInt(process.env.SPRAXAPI_SERVER_PORT ?? '', 10) || 8087,
-      proxyServerUris: process.env.PROXY_SERVER_URIS ?? '',
       questDbMetricsConfig: process.env.QUESTDB_METRICS_CONFIG ?? '',
 
       egressMode: this.parseEgressMode(process.env.SPRAXAPI_EGRESS_MODE),
@@ -34,7 +31,6 @@ export default class AppConfiguration {
       egressDirectFailover: process.env.SPRAXAPI_EGRESS_DIRECT_FAILOVER === '1',
 
       importTasksPerMinute: this.parseImportTasksPerMinute(process.env.SPRAXAPI_IMPORT_TASKS_PER_MINUTE),
-      workerTickIntervalDynamic: process.env.WORKER_TICK_INTERVAL_DYNAMIC === '1',
     };
     this.validateGatewaySettings(config);
 

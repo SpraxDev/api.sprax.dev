@@ -2,13 +2,6 @@ import * as QuestDb from '@questdb/nodejs-client';
 import { Disposable, singleton } from 'tsyringe';
 import AppConfiguration from '../config/AppConfiguration.js';
 
-export type ProxyServerMetric = {
-  displayName: string,
-  online: boolean,
-  rttMs?: number,
-  timestamp: Date
-}
-
 @singleton()
 export default class QuestDbClient implements Disposable {
   private readonly senderPromise?: Promise<QuestDb.Sender>;
@@ -32,28 +25,6 @@ export default class QuestDbClient implements Disposable {
       .intColumn('errored', itemsErrored)
       .intColumn('stateNotQueued', itemsNotQueued);
     await sender.at(Date.now(), 'ms');
-
-    await sender.flush();
-  }
-
-  async pushProxyServerMetric(metrics: ProxyServerMetric[]): Promise<void> {
-    if (this.senderPromise == null) {
-      return;
-    }
-
-    const sender = await this.senderPromise;
-
-    for (const metric of metrics) {
-      sender
-        .table('sprax_api_proxy_servers')
-        .stringColumn('displayName', metric.displayName)
-        .booleanColumn('online', metric.online);
-      if (metric.rttMs != null) {
-        sender.intColumn('rttMs', metric.rttMs);
-      }
-
-      await sender.at(metric.timestamp.getTime(), 'ms');
-    }
 
     await sender.flush();
   }
