@@ -1,9 +1,10 @@
 import { singleton } from 'tsyringe';
+import type { EgressMode } from '../config/AppConfiguration.js';
 
 @singleton()
 export default class Metrics {
   private incomingHttpRequests: { [method: string]: { [statusCode: number]: number } } = {};
-  private outgoingHttpRequests: { [method: string]: { [hostname: string]: { [statusCode: number]: number } } } = {};
+  private outgoingHttpRequests: { [method: string]: { [hostname: string]: { [statusCode: number]: { [egress in EgressMode]?: number } } } } = {};
 
   public collectIncomingHttpRequest(method: string, statusCode: number): void {
     if (!this.incomingHttpRequests[method]) {
@@ -15,7 +16,7 @@ export default class Metrics {
     this.incomingHttpRequests[method][statusCode] = (this.incomingHttpRequests[method][statusCode] ?? 0) + 1;
   }
 
-  public collectOutgoingHttpRequest(method: string, url: string, statusCode: number): void {
+  public collectOutgoingHttpRequest(method: string, url: string, statusCode: number, egress: EgressMode): void {
     if (!this.outgoingHttpRequests[method]) {
       if (!/^[A-Z]+$/.test(method)) {
         throw new Error(`Invalid HTTP method: ${method}`);
@@ -40,7 +41,11 @@ export default class Metrics {
     if (!this.outgoingHttpRequests[method][hostname]) {
       this.outgoingHttpRequests[method][hostname] = {};
     }
-    this.outgoingHttpRequests[method][hostname][statusCode] = (this.outgoingHttpRequests[method][hostname][statusCode] ?? 0) + 1;
+    if (!this.outgoingHttpRequests[method][hostname][statusCode]) {
+      this.outgoingHttpRequests[method][hostname][statusCode] = {};
+    }
+    const counters = this.outgoingHttpRequests[method][hostname][statusCode];
+    counters[egress] = (counters[egress] ?? 0) + 1;
   }
 
   public toPrometheusMetrics(): string {
@@ -67,13 +72,14 @@ export default class Metrics {
       for (const method in this.outgoingHttpRequests) {
         for (const hostname in this.outgoingHttpRequests[method]) {
           for (const statusCode in this.outgoingHttpRequests[method][hostname]) {
-            const count = this.outgoingHttpRequests[method][hostname][statusCode];
-            result += `http_outgoing_requests{method="${method}", hostname="${hostname}", status_code="${statusCode}"} ${count}\n`;
+            for (const [egress, count] of Object.entries(this.outgoingHttpRequests[method][hostname][statusCode])) {
+              result += `http_outgoing_requests{method="${method}", hostname="${hostname}", status_code="${statusCode}", egress="${egress}"} ${count}\n`;
+            }
           }
         }
       }
     } else {
-      result += `http_outgoing_requests{method="GET", hostname="miscellaneous", status_code="200"} 0\n`;
+      result += `http_outgoing_requests{method="GET", hostname="miscellaneous", status_code="200", egress="direct"} 0\n`;
     }
 
     return result;

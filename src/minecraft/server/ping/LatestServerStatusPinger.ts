@@ -1,4 +1,5 @@
 import Net from 'node:net';
+import type TcpConnectionFactory from '../../../net/tcp/TcpConnectionFactory.js';
 import AbstractMinecraftServerPing, { type PingResult } from './AbstractMinecraftServerPing.js';
 import ProtocolViolationError from './error/ProtocolViolationError.js';
 import MinecraftPacketBuilder from './protocol/MinecraftPacketBuilder.js';
@@ -10,8 +11,8 @@ export default class LatestServerStatusPinger extends AbstractMinecraftServerPin
   private serverResponseBuffer = Buffer.alloc(0);
   private statusRequestSent = 0;
 
-  constructor(host: string, port: number, resolvedIp: string, resolvedPort: number) {
-    super(host, port, resolvedIp, resolvedPort);
+  constructor(connectionFactory: TcpConnectionFactory, host: string, port: number, resolvedIp: string, resolvedPort: number) {
+    super(connectionFactory, host, port, resolvedIp, resolvedPort);
   }
 
   protected onSocketConnected(socket: Net.Socket): void {

@@ -2,8 +2,12 @@ import 'reflect-metadata';
 import Fs from 'node:fs';
 import Path from 'node:path';
 import Url from 'node:url';
-import { container } from 'tsyringe';
+import { container, instanceCachingFactory } from 'tsyringe';
 import AppConfiguration from './config/AppConfiguration.js';
+import { ContainerTokens } from './constants.js';
+import DirectTcpConnectionFactory from './net/tcp/DirectTcpConnectionFactory.js';
+import EgressGatewaySocksConnectionFactory from './net/tcp/EgressGatewaySocksConnectionFactory.js';
+import type TcpConnectionFactory from './net/tcp/TcpConnectionFactory.js';
 
 await recursiveAutoLoadMultiple(
   'webserver/routes',
@@ -11,16 +15,14 @@ await recursiveAutoLoadMultiple(
   'minecraft/cape/provider/',
 );
 
-container.register('value.proxy_server_uris', {
-  useFactory: (container): string[] => {
-    return container
-      .resolve(AppConfiguration)
-      .config
-      .proxyServerUris
-      .split(',')
-      .map(uri => uri.trim())
-      .filter(uri => uri !== '');
-  },
+container.register<TcpConnectionFactory>(ContainerTokens.TCP_CONNECTION_FACTORY, {
+  useFactory: instanceCachingFactory((container): TcpConnectionFactory => {
+    const config = container.resolve(AppConfiguration).config;
+    if (config.egressMode === 'gateway') {
+      return new EgressGatewaySocksConnectionFactory(config.egressGatewaySocks5);
+    }
+    return new DirectTcpConnectionFactory();
+  }),
 });
 
 async function recursiveAutoLoad(relativePath: string): Promise<Promise<void>[]> {

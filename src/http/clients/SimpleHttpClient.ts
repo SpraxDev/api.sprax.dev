@@ -1,8 +1,9 @@
-import { UndiciHttpClient } from '@spraxdev/node-commons/http';
+import { HttpRequest, HttpResponse, UndiciHttpClient } from '@spraxdev/node-commons/http';
 import IpAddrJs from 'ipaddr.js';
 import Net from 'node:net';
 import { container, injectable } from 'tsyringe';
 import * as Undici from 'undici';
+import type { EgressMode } from '../../config/AppConfiguration.js';
 import { IS_PRODUCTION } from '../../constants.js';
 import Metrics from '../../metrics/Metrics.js';
 import ResolvedToNonUnicastIpError from '../dns/errors/ResolvedToNonUnicastIpError.js';
@@ -31,10 +32,14 @@ export default class SimpleHttpClient extends UndiciHttpClient {
     };
   }
 
+  protected get egress(): EgressMode {
+    return 'direct';
+  }
+
   protected registerDefaultEventListeners(): void {
     this.addEventListener('preRequest', (event) => {
       if (SimpleHttpClient.DEBUG_LOGGING) {
-        console.debug(`[HttpClient] >> ${event.request.options.method} ${event.request.url}`);
+        this.logRequest(event.request);
       }
 
       this.ensureUrlLooksLikePublicServer(event.request.url);
@@ -42,10 +47,18 @@ export default class SimpleHttpClient extends UndiciHttpClient {
 
     this.addEventListener('postRequest', (event) => {
       if (SimpleHttpClient.DEBUG_LOGGING) {
-        console.debug(`[HttpClient] << Status ${event.response.statusCode} with ${event.response.body.length} bytes`);
+        this.logResponse(event.request, event.response);
       }
-      this.metrics.collectOutgoingHttpRequest(event.request.options.method, event.request.url, event.response.statusCode);
+      this.metrics.collectOutgoingHttpRequest(event.request.options.method, event.request.url, event.response.statusCode, this.egress);
     });
+  }
+
+  protected logRequest(request: HttpRequest): void {
+    console.debug(`[HttpClient] >> ${request.options.method} ${request.url}`);
+  }
+
+  protected logResponse(request: HttpRequest, response: HttpResponse): void {
+    console.debug(`[HttpClient] << Status ${response.statusCode} with ${response.body.length} bytes`);
   }
 
   /**
