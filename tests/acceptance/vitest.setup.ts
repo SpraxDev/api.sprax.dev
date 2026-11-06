@@ -3,7 +3,6 @@ import { container } from 'tsyringe';
 import { mockDeep } from 'vitest-mock-extended';
 import AppConfiguration from '../../src/config/AppConfiguration.js';
 import DatabaseClient from '../../src/database/DatabaseClient.js';
-import AutoProxiedHttpClient from '../../src/http/clients/AutoProxiedHttpClient.js';
 import EgressGatewayHttpClient from '../../src/http/clients/EgressGatewayHttpClient.js';
 import SimpleHttpClient from '../../src/http/clients/SimpleHttpClient.js';
 import CachedDnsResolver from '../../src/http/dns/resolver/CachedDnsResolver.js';
@@ -53,6 +52,7 @@ import MetricsRouter from '../../src/webserver/routes/MetricsRouter.js';
 import MinecraftV1Router from '../../src/webserver/routes/minecraft/MinecraftV1Router.js';
 import StatusRouter from '../../src/webserver/routes/StatusRouter.js';
 import FastifyWebServer from '../../src/webserver/server/FastifyWebServer.js';
+import CachingHttpClient from './CachingHttpClient.js';
 
 beforeAll(async () => {
   (SimpleHttpClient as any).DEBUG_LOGGING = false;
@@ -77,7 +77,7 @@ beforeEach(async () => {
   container.registerInstance(UnicastOnlyDnsResolver, new UnicastOnlyDnsResolver(new CachedDnsResolver(new DnsResolver())));
 
   const metrics = new Metrics();
-  const autoProxiedHttpClient = new AutoProxiedHttpClient(
+  const autoProxiedHttpClient = new CachingHttpClient(
     container.resolve(AppConfiguration),
     new SimpleHttpClient(metrics),
     new EgressGatewayHttpClient(container.resolve(AppConfiguration), 'web', metrics),
