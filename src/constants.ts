@@ -10,6 +10,7 @@ export const ContainerTokens = {
   ROUTER: 'Router',
   CAPE_PROVIDER: 'CapeProvider',
   CLI_COMMAND: 'CliCommand',
+  APP_COMMAND: 'AppCommand',
 };
 
 const __dirname = Url.fileURLToPath(new URL('.', import.meta.url));

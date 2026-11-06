@@ -6,7 +6,7 @@ import CommandLineApp from './boot/CommandLineApp.js';
 import QueueWorkerApp from './boot/QueueWorkerApp.js';
 import WebApp from './boot/WebApp.js';
 import CliArgumentProvider, { AppCommand } from './cli/CliArgumentProvider.js';
-import { IS_PRODUCTION } from './constants.js';
+import { ContainerTokens, IS_PRODUCTION } from './constants.js';
 import SentrySdk from './util/SentrySdk.js';
 
 let app: App | undefined;
@@ -22,6 +22,7 @@ async function bootstrap(): Promise<void> {
   console.log();
 
   const parsedCliArguments = CliArgumentProvider.determineAppArguments();
+  container.register<AppCommand>(ContainerTokens.APP_COMMAND, { useValue: parsedCliArguments.command });
   app = createApp(parsedCliArguments.command);
   await app.boot();
 }
