@@ -1,4 +1,5 @@
 import { singleton } from 'tsyringe';
+import UpstreamRateLimitedError from '../../http/clients/errors/UpstreamRateLimitedError.js';
 import SentrySdk from '../../util/SentrySdk.js';
 import UUID from '../../util/UUID.js';
 import MinecraftApiClient, { UsernameToUuidResponse, type UuidToProfileResponse } from '../MinecraftApiClient.js';
@@ -15,6 +16,9 @@ export type Profile = {
 
 @singleton()
 export default class MinecraftProfileService {
+  private static readonly MAX_STALE_AGE_SECONDS = 10 * 60;
+  private static readonly MAX_STALE_AGE_SECONDS_WHEN_RATE_LIMITED = 24 * 60 * 60;
+
   private readonly nullProfileCache = new SetWithTtl<string>(60);
   private readonly inFlightRequests = new Map<string, Promise<Profile | null>>();
 
@@ -76,7 +80,7 @@ export default class MinecraftProfileService {
     try {
       profile = await this.minecraftApiClient.fetchProfileForUuid(uuid);
     } catch (err: any) {
-      if (profileInDatabase != null && profileInDatabase.ageInSeconds <= 10 * 60) {
+      if (this.isUsableAsFallback(profileInDatabase, err)) {
         SentrySdk.captureError(err);
         return profileInDatabase;
       }
@@ -116,7 +120,7 @@ export default class MinecraftProfileService {
     try {
       resolvedUuid = await this.executeUsernameToUuidLookup(username);
     } catch (err: any) {
-      if (profileInDatabase != null && profileInDatabase.ageInSeconds <= 10 * 60) {
+      if (this.isUsableAsFallback(profileInDatabase, err)) {
         SentrySdk.captureError(err);
         return profileInDatabase;
       }
@@ -147,7 +151,22 @@ export default class MinecraftProfileService {
     try {
       return await this.minecraftApiClient.fetchUuidForUsername(username);
     } catch (firstPartyApiFetchError: any) {
-      throw new Error('Resolving Username to UUID failed', { cause: [thirdPartyApiFetchError, firstPartyApiFetchError] });
+      const cause = [thirdPartyApiFetchError, firstPartyApiFetchError];
+      if (firstPartyApiFetchError instanceof UpstreamRateLimitedError) {
+        throw new UpstreamRateLimitedError('Resolving Username to UUID failed', { cause });
+      }
+      throw new Error('Resolving Username to UUID failed', { cause });
     }
+  }
+
+  private isUsableAsFallback(profileInDatabase: Profile | null, err: unknown): profileInDatabase is Profile {
+    if (profileInDatabase == null) {
+      return false;
+    }
+
+    const maxAgeInSeconds = err instanceof UpstreamRateLimitedError
+      ? MinecraftProfileService.MAX_STALE_AGE_SECONDS_WHEN_RATE_LIMITED
+      : MinecraftProfileService.MAX_STALE_AGE_SECONDS;
+    return profileInDatabase.ageInSeconds <= maxAgeInSeconds;
   }
 }

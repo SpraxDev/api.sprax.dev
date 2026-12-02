@@ -1,4 +1,5 @@
 import { vitest } from 'vitest';
+import UpstreamRateLimitedError from '../../../../src/http/clients/errors/UpstreamRateLimitedError.js';
 import { DeepMockProxy, mockDeep } from 'vitest-mock-extended';
 import MinecraftApiClient from '../../../../src/minecraft/MinecraftApiClient.js';
 import ProfilePersister from '../../../../src/minecraft/persistance/base/ProfilePersister.js';
@@ -440,5 +441,51 @@ describe('#provideProfileByUsername', () => {
       name: 'new_username',
     });
     expect(byPlayerProfileLazyPersister.persist).toHaveBeenNthCalledWith(2, EXISTING_MC_PROFILE_RESPONSE);
+  });
+});
+
+describe('when Mojang rate limits us', () => {
+  const rateLimitedError = new UpstreamRateLimitedError(`Failed to get profile for UUID '${EXISTING_MC_ID}': Rate limited by upstream`);
+
+  beforeEach(() => {
+    vitest.spyOn(SentrySdk, 'captureError').mockReturnValue(undefined);
+    minecraftApiClient.fetchProfileForUuid.mockRejectedValue(rateLimitedError);
+  });
+
+  test('Returns a cached profile that is up to a day old', async () => {
+    const cachedProfile = { profile: EXISTING_MC_PROFILE_RESPONSE, ageInSeconds: 23 * 60 * 60 } satisfies Profile;
+    profileCache.findByUuid.mockResolvedValue(cachedProfile);
+
+    await expect(minecraftProfileService.provideProfileByUuid(EXISTING_MC_ID)).resolves.toEqual(cachedProfile);
+  });
+
+  test('Returns a cached profile that is up to a day old when looked up by username', async () => {
+    const cachedProfile = { profile: EXISTING_MC_PROFILE_RESPONSE, ageInSeconds: 23 * 60 * 60 } satisfies Profile;
+    profileCache.findByUsername.mockResolvedValue(cachedProfile);
+    profileCache.findByUuid.mockResolvedValue(cachedProfile);
+
+    await expect(minecraftProfileService.provideProfileByUsername(EXISTING_MC_NAME)).resolves.toEqual(cachedProfile);
+  });
+
+  test('Reports the rate limited lookup to Sentry when serving a cached profile', async () => {
+    profileCache.findByUuid.mockResolvedValue({ profile: EXISTING_MC_PROFILE_RESPONSE, ageInSeconds: 23 * 60 * 60 });
+
+    await minecraftProfileService.provideProfileByUuid(EXISTING_MC_ID);
+
+    expect(SentrySdk.captureError).toHaveBeenCalledExactlyOnceWith(rateLimitedError);
+  });
+
+  test('Rejects with the rate limit error when the cached profile is older than a day', async () => {
+    profileCache.findByUuid.mockResolvedValue({ profile: EXISTING_MC_PROFILE_RESPONSE, ageInSeconds: 25 * 60 * 60 });
+
+    await expect(minecraftProfileService.provideProfileByUuid(EXISTING_MC_ID)).rejects.toThrow(rateLimitedError);
+  });
+
+  test('Rejects with a rate limit error when the username cannot be resolved because of it', async () => {
+    profileCache.findByUsername.mockResolvedValue(null);
+    thirdPartyMinecraftApiClient.fetchUuidForUsername.mockRejectedValue(new Error('Connection timed out'));
+    minecraftApiClient.fetchUuidForUsername.mockRejectedValue(new UpstreamRateLimitedError(`Failed to get UUID for username '${EXISTING_MC_NAME}': Rate limited by upstream`));
+
+    await expect(minecraftProfileService.provideProfileByUsername(EXISTING_MC_NAME)).rejects.toThrow(new UpstreamRateLimitedError('Resolving Username to UUID failed'));
   });
 });

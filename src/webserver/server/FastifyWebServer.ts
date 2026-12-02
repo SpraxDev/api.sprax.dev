@@ -3,6 +3,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import * as FastifyTypeProviderZod from 'fastify-type-provider-zod';
 import { injectAll, singleton } from 'tsyringe';
 import { ContainerTokens, getAppInfo } from '../../constants.js';
+import UpstreamRateLimitedError from '../../http/clients/errors/UpstreamRateLimitedError.js';
 import Metrics from '../../metrics/Metrics.js';
 import { HttpError } from '../errors/HttpErrors.js';
 import type Router from '../routes/Router.js';
@@ -114,6 +115,14 @@ export default class FastifyWebServer {
         return reply
           .status(err.httpStatusCode)
           .send(err.createResponseBody());
+      }
+
+      if (err instanceof UpstreamRateLimitedError) {
+        console.warn(err.message);
+        return reply
+          .status(503)
+          .header('Retry-After', '60')
+          .send({ error: 'Service Unavailable', message: 'An upstream API is rate limiting us, please try again later' });
       }
 
       if ((err as any).code === 'FST_ERR_VALIDATION') {

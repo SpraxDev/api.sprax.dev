@@ -1,6 +1,7 @@
 import { HttpResponse } from '@spraxdev/node-commons/http';
 import { DeepMockProxy, mockDeep } from 'vitest-mock-extended';
 import AutoProxiedHttpClient from '../../../src/http/clients/AutoProxiedHttpClient.js';
+import UpstreamRateLimitedError from '../../../src/http/clients/errors/UpstreamRateLimitedError.js';
 import MinecraftApiClient, { UsernameToUuidResponse } from '../../../src/minecraft/MinecraftApiClient.js';
 import { EXISTING_MC_ID, EXISTING_MC_NAME, EXISTING_MC_PROFILE_RESPONSE } from '../../test-constants.js';
 
@@ -28,11 +29,17 @@ describe('#fetchUuidForUsername', () => {
     expect(httpClient.get).toHaveBeenCalledWith(`https://api.minecraftservices.com/minecraft/profile/lookup/name/${EXISTING_MC_NAME}`);
   });
 
-  test.each([400, 429, 500])('Throws an exception on unexpected response status code of %j', async (statusCode: number) => {
+  test.each([400, 500])('Throws an exception on unexpected response status code of %j', async (statusCode: number) => {
     httpClient.get.mockResolvedValue(new HttpResponse(statusCode, new Map(), Buffer.from('some error')));
 
     await expect(minecraftApiClient.fetchUuidForUsername(EXISTING_MC_NAME)).rejects.toThrow(`Failed to get UUID for username '${EXISTING_MC_NAME}': {status=${statusCode}, body=some error}`);
     expect(httpClient.get).toHaveBeenCalledWith(`https://api.minecraftservices.com/minecraft/profile/lookup/name/${EXISTING_MC_NAME}`);
+  });
+
+  test('Reports a rate limited lookup without the response body', async () => {
+    httpClient.get.mockResolvedValue(new HttpResponse(429, new Map(), Buffer.from('<html>Service unavailable</html>')));
+
+    await expect(minecraftApiClient.fetchUuidForUsername(EXISTING_MC_NAME)).rejects.toThrow(new UpstreamRateLimitedError(`Failed to get UUID for username '${EXISTING_MC_NAME}': Rate limited by upstream`));
   });
 });
 
@@ -51,11 +58,17 @@ describe('#fetchProfileForUuid', () => {
     expect(httpClient.get).toHaveBeenCalledWith(`https://sessionserver.mojang.com/session/minecraft/profile/${EXISTING_MC_ID}?unsigned=false`);
   });
 
-  test.each([400, 429, 500])('Throws an exception on unexpected response status code of %j', async (statusCode: number) => {
+  test.each([400, 500])('Throws an exception on unexpected response status code of %j', async (statusCode: number) => {
     httpClient.get.mockResolvedValue(new HttpResponse(statusCode, new Map(), Buffer.from('some error')));
 
     await expect(minecraftApiClient.fetchProfileForUuid(EXISTING_MC_ID)).rejects.toThrow(`Failed to get profile for UUID '${EXISTING_MC_ID}': {status=${statusCode}, body=some error}`);
     expect(httpClient.get).toHaveBeenCalledWith(`https://sessionserver.mojang.com/session/minecraft/profile/${EXISTING_MC_ID}?unsigned=false`);
+  });
+
+  test('Reports a rate limited lookup without the response body', async () => {
+    httpClient.get.mockResolvedValue(new HttpResponse(429, new Map(), Buffer.from('<html>Service unavailable</html>')));
+
+    await expect(minecraftApiClient.fetchProfileForUuid(EXISTING_MC_ID)).rejects.toThrow(new UpstreamRateLimitedError(`Failed to get profile for UUID '${EXISTING_MC_ID}': Rate limited by upstream`));
   });
 });
 

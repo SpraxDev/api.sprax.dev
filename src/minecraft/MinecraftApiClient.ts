@@ -1,5 +1,6 @@
 import { singleton } from 'tsyringe';
 import AutoProxiedHttpClient from '../http/clients/AutoProxiedHttpClient.js';
+import UpstreamRateLimitedError from '../http/clients/errors/UpstreamRateLimitedError.js';
 
 export type UsernameToUuidResponse = {
   id: string;
@@ -30,6 +31,9 @@ export default class MinecraftApiClient {
       return null;
     }
 
+    if (response.statusCode === 429) {
+      throw new UpstreamRateLimitedError(`Failed to get UUID for username '${username}': Rate limited by upstream`);
+    }
     if (!response.ok) {
       throw new Error(`Failed to get UUID for username '${username}': {status=${response.statusCode}, body=${response.parseBodyAsText()}}`);
     }
@@ -42,6 +46,9 @@ export default class MinecraftApiClient {
       return null;
     }
 
+    if (response.statusCode === 429) {
+      throw new UpstreamRateLimitedError(`Failed to get profile for UUID '${uuid}': Rate limited by upstream`);
+    }
     if (!response.ok) {
       throw new Error(`Failed to get profile for UUID '${uuid}': {status=${response.statusCode}, body=${response.parseBodyAsText()}}`);
     }

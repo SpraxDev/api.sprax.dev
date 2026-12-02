@@ -1,5 +1,6 @@
 import { FastifyInstance } from 'fastify';
 import { vitest } from 'vitest';
+import UpstreamRateLimitedError from '../../../src/http/clients/errors/UpstreamRateLimitedError.js';
 import Metrics from '../../../src/metrics/Metrics.js';
 import type { default as Router, RouteReturn } from '../../../src/webserver/routes/Router.js';
 import FastifyWebServer from '../../../src/webserver/server/FastifyWebServer.js';
@@ -12,6 +13,10 @@ class TestRouter implements Router {
 
     server.get('/uncaught-error', (): RouteReturn => {
       throw new Error('Uncaught Error');
+    });
+
+    server.get('/upstream-rate-limited', (): RouteReturn => {
+      throw new UpstreamRateLimitedError(`Failed to get profile for UUID '853c80ef3c3749fdaa49938b674adae6': Rate limited by upstream`);
     });
 
     server.get('/restful', (_request, reply): RouteReturn => {
@@ -52,6 +57,19 @@ describe('FastifyWebServer', () => {
     expect(consoleErrorSpy).toHaveBeenCalledWith(new Error('Uncaught Error'));
 
     consoleErrorSpy.mockRestore();
+  });
+
+  test('A request failing because an upstream API rate limits us returns 503 with Retry-After', async () => {
+    vitest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const response = await fastify.inject({
+      method: 'GET',
+      url: '/upstream-rate-limited',
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.headers['retry-after']).toBe('60');
+    expect(response.json()).toEqual({ error: 'Service Unavailable', message: 'An upstream API is rate limiting us, please try again later' });
   });
 
   test('#listen should call the Fastify server', async () => {
