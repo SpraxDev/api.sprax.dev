@@ -24,6 +24,7 @@ export default class AutoProxiedHttpClient extends HttpClient {
     'crafthead.net',
 
     'dl.labymod.net',
+    'items.labymod.net', // dl.labymod.net redirects here
     's.optifine.net',
   ];
 

@@ -33,6 +33,7 @@ export default class Metrics {
       'mcproxy.dev',
       'crafthead.net',
       'dl.labymod.net',
+      'items.labymod.net',
       's.optifine.net',
     ].includes(hostnameFromUrl)) {
       hostname = hostnameFromUrl;
