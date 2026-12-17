@@ -1,4 +1,11 @@
-import Gl from 'gl';
+import Gl, {
+  type WebGLBuffer,
+  type WebGLFramebuffer,
+  type WebGLProgram,
+  type WebGLRenderbuffer,
+  type WebGLShader,
+  type WebGLTexture,
+} from 'gl';
 import { readFileSync } from 'node:fs';
 
 const gl = Gl(64, 64, { preserveDrawingBuffer: true });
@@ -213,6 +220,10 @@ export class Camera {
 
   private static createShader(sourceCode: string, type: number): WebGLShader {
     const shader = gl.createShader(type);
+    if (shader == null) {
+      throw new Error('Could not create WebGL shader.');
+    }
+
     gl.shaderSource(shader, sourceCode);
     gl.compileShader(shader);
 

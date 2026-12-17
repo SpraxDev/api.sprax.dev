@@ -6,7 +6,7 @@
     "sourceMap": true,
     "isolatedModules": true,
 
-    "types": ["node", "@types/webgl-ext"],
+    "types": ["node"],
 
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,

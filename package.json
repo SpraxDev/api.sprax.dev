@@ -62,7 +62,7 @@
     "@spraxdev/node-commons": "github:SpraxDev/Node-Commons#e5d74004625dde92750a66e7c6c58cea0fa5373a",
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
-    "gl": "^8.1.6",
+    "gl": "10.0.0-rc.2",
     "ipaddr.js": "^2.5.0",
     "mri": "^1.2.0",
     "prisma": "^7.10.1",
@@ -77,16 +77,14 @@
   "devDependencies": {
     "@swc-node/register": "^1.12.1",
     "@tsconfig/node22": "^22.0.8",
-    "@types/gl": "^6.0.5",
     "@types/node": "^22.20.8",
-    "@types/webgl-ext": "^0.0.37",
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "vitest-mock-extended": "^6.0.1"
   },
   "allowScripts": {
-    "gl@8.1.6": true,
+    "gl@10.0.0-rc.2": true,
     "@swc/core@1.16.31": true,
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true
