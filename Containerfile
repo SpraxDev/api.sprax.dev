@@ -1,4 +1,4 @@
-FROM docker.io/node:22-slim AS base
+FROM docker.io/node:26-slim AS base
 
 LABEL maintainer="Christian Koop <contact@sprax2013.de>"
 LABEL org.opencontainers.image.source="https://github.com/SpraxDev/Api.Sprax2013.De"

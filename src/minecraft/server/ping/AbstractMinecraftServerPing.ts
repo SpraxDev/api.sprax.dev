@@ -81,6 +81,10 @@ export default abstract class AbstractMinecraftServerPing {
       }
       socket.on('data', (data) => {
         try {
+          if (typeof data === 'string') {
+            throw new Error('Expected the socket to emit Buffers, but got a string (was an encoding set on it?)');
+          }
+
           this.onSocketData(socket, data, resolve);
         } catch (err: any) {
           if (!(err instanceof Error)) {

@@ -50,15 +50,15 @@
     "prisma:migrate:dev": "prisma migrate dev && npm run prisma:generate"
   },
   "engines": {
-    "node": ">=22.12.0",
-    "npm": ">=10.0.0"
+    "node": ">=26.13.0",
+    "npm": ">=11.0.0"
   },
   "dependencies": {
     "@fastify/swagger": "^9.10.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@questdb/nodejs-client": "^5.0.0",
-    "@sentry/node": "^11.27.0",
+    "@sentry/node": "^11.28.0",
     "@spraxdev/node-commons": "github:SpraxDev/Node-Commons#e5d74004625dde92750a66e7c6c58cea0fa5373a",
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
@@ -76,8 +76,8 @@
   },
   "devDependencies": {
     "@swc-node/register": "^1.12.1",
-    "@tsconfig/node22": "^22.0.8",
-    "@types/node": "^22.20.8",
+    "@tsconfig/node26": "^26.0.2",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
