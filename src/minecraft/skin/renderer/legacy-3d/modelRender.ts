@@ -32,7 +32,8 @@ uniform sampler2D u_texture;
 
 void main() {
     gl_FragColor = texture2D(u_texture, vec2(v_texcoord.x, 1.0-v_texcoord.y));
-    if (gl_FragColor.w != 1.0) {
+    // Minecraft 26.4.1 discards texels with an alpha below 0.1 before blending (ALPHA_CUTOUT of its translucent entity and block pipelines)
+    if (gl_FragColor.w < 0.1) {
         discard;
     }
 }
@@ -41,17 +42,16 @@ void main() {
 /* MODEL */
 export class Model {
   vData: Float32Array;
-  iData: Uint16Array;
+  readonly baseIndices: Uint16Array;
+  readonly overlayIndices: Uint16Array;
   readonly texture: WebGLTexture;
   readonly vertexBuffer: WebGLBuffer;
   readonly indexBuffer: WebGLBuffer;
   readonly textureWidth: number;
   readonly textureHeight: number;
 
-  constructor(vData: Float32Array, iData: Uint16Array, width: number, height: number) {
-    let maxValue = 0;
-    iData.forEach(v => maxValue = Math.max(v, maxValue));
-    if (maxValue > (Math.pow(2, 16) - 1)) {
+  constructor(vData: Float32Array, baseIndices: number[], overlayIndices: number[], width: number, height: number) {
+    if (Math.max(...baseIndices, ...overlayIndices) > (Math.pow(2, 16) - 1)) {
       throw new Error('Model contains too many different vertices');
     }
     this.textureWidth = width;
@@ -65,7 +65,8 @@ export class Model {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
 
     this.vData = vData;
-    this.iData = iData;
+    this.baseIndices = new Uint16Array(baseIndices);
+    this.overlayIndices = new Uint16Array(overlayIndices);
 
     this.vertexBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vertexBuffer);
@@ -73,7 +74,6 @@ export class Model {
 
     this.indexBuffer = gl.createBuffer();
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.indexBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, iData, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1);
@@ -210,7 +210,7 @@ export class Camera {
     gl.bindAttribLocation(this.shader, 1, 'a_texcoord');
 
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -239,6 +239,11 @@ export class Camera {
     gl.viewport(0, 0, this.width, this.height);
     gl.bindBuffer(gl.ARRAY_BUFFER, model.vertexBuffer);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, model.indexBuffer);
+    const indices = new Uint16Array([
+      ...this.sortTrianglesBackToFront(model, model.baseIndices),
+      ...this.sortTrianglesBackToFront(model, model.overlayIndices),
+    ]);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1);
@@ -262,7 +267,7 @@ export class Camera {
     if (clearBuffer) {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     }
-    gl.drawElements(gl.TRIANGLES, model.iData.length, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
 
     gl.flush();
     gl.finish();
@@ -276,7 +281,38 @@ export class Camera {
       throw new Error(`ModelRender WebGLError: ${error}`);
     }
 
+    Camera.unpremultiplyAlpha(result);
     return result;
+  }
+
+  private sortTrianglesBackToFront(model: Model, indices: Uint16Array): number[] {
+    const triangles: { indices: number[], distance: number }[] = [];
+    for (let i = 0; i < indices.length; i += 3) {
+      const triangle = [indices[i], indices[i + 1], indices[i + 2]];
+      const distance = triangle.reduce((sum, index) => sum + this.calcDistance(model.vData, index * 6), 0);
+      triangles.push({ indices: triangle, distance });
+    }
+
+    return triangles
+      .sort((a, b) => b.distance - a.distance)
+      .flatMap((triangle) => triangle.indices);
+  }
+
+  private calcDistance(vData: Float32Array, offset: number): number {
+    return (this.mvp[3] * vData[offset]) + (this.mvp[7] * vData[offset + 1]) + (this.mvp[11] * vData[offset + 2]) + (this.mvp[15] * vData[offset + 3]);
+  }
+
+  private static unpremultiplyAlpha(pixels: Uint8Array): void {
+    for (let i = 0; i < pixels.length; i += 4) {
+      const alpha = pixels[i + 3];
+      if (alpha === 0 || alpha === 255) {
+        continue;
+      }
+
+      pixels[i] = Math.min(255, Math.round(pixels[i] * 255 / alpha));
+      pixels[i + 1] = Math.min(255, Math.round(pixels[i + 1] * 255 / alpha));
+      pixels[i + 2] = Math.min(255, Math.round(pixels[i + 2] * 255 / alpha));
+    }
   }
 
   private calcMvp(): Float32Array {
@@ -397,18 +433,21 @@ function getOfArray<T>(array: T[], index: number): T {
   return array[(index < 0) ? array.length + index : index - 1];
 }
 
-function modelFileToBufferData(filename: string): { indexBuffer: number[], vertexBuffer: number[] } {
+function modelFileToBufferData(filename: string): { baseIndices: number[], overlayIndices: number[], vertexBuffer: number[] } {
   const file = readFileSync(filename, 'utf-8');
   const lines = file.split(/\r?\n/g);
 
   const positions: vec4[] = [];
   const texCoords: vec2[] = [];
 
-  const vertexBuffer: Vertex[] = [];
-  const indexBuffer: number[] = [];
+  const baseVertices: Vertex[] = [];
+  const overlayVertices: Vertex[] = [];
+  let vertexBuffer = baseVertices;
 
   for (const line of lines) {
-    if (line.startsWith('v ')) {
+    if (line.startsWith('o ')) {
+      vertexBuffer = line.trim().endsWith(' Layer') ? overlayVertices : baseVertices;
+    } else if (line.startsWith('v ')) {
       const position: string[] = line.substring(2).trim().split(' ');
       const pos: vec4 = { x: 0, y: 0, z: 0, w: 1 };
       pos.x = (position[0] != null && position[0].length) ? Number.parseFloat(position[0]) : 0;
@@ -460,7 +499,9 @@ function modelFileToBufferData(filename: string): { indexBuffer: number[], verte
   }
   const resultVertexBuffer: number[] = [];
   const vertexSearchList: Vertex[] = [];
-  for (const vertex of vertexBuffer) {
+  const baseIndices: number[] = [];
+  const overlayIndices: number[] = [];
+  for (const vertex of [...baseVertices, ...overlayVertices]) {
     let indexOfVertex = vertexSearchList.length;
     for (let i = 0; i < vertexSearchList.length; ++i) {
       if (JSON.stringify(vertex) == JSON.stringify(vertexSearchList[i])) {
@@ -477,19 +518,15 @@ function modelFileToBufferData(filename: string): { indexBuffer: number[], verte
       resultVertexBuffer.push(vertex.texCoord.x);
       resultVertexBuffer.push(vertex.texCoord.y);
     }
+    const indexBuffer = baseIndices.length < baseVertices.length ? baseIndices : overlayIndices;
     indexBuffer.push(indexOfVertex);
   }
-  let max = 0;
-  indexBuffer.forEach(n => max = Math.max(max, n));
-  return { indexBuffer, vertexBuffer: resultVertexBuffer };
+  return { baseIndices, overlayIndices, vertexBuffer: resultVertexBuffer };
 }
 
 export function createModel(filename: string, textureWidth: number, textureHeight: number): Model {
   const data = modelFileToBufferData(filename);
-  const vertexData = new Float32Array(data.vertexBuffer);
-  const indexData = new Uint16Array(data.indexBuffer);
-
-  return new Model(vertexData, indexData, textureWidth, textureHeight);
+  return new Model(new Float32Array(data.vertexBuffer), data.baseIndices, data.overlayIndices, textureWidth, textureHeight);
 }
 
 export function createCamera(width: number, height: number): Camera {

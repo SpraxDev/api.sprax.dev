@@ -94,18 +94,6 @@ describe('MinecraftSkinNormalizer', () => {
     expect(normalizedSkinBuffer.data).toEqual(expectedSkin.data);
   });
 
-  test('#enforceMinMaxAlphaOnSecondLayer sets alpha values accordingly', async () => {
-    const inputSkinBytes = await readTestResource('skins/modern-red-transparent-overlay.png');
-    const inputSkin = await SkinImageManipulator.createByImage(inputSkinBytes);
-    new MinecraftSkinNormalizer().enforceMinMaxAlphaOnSecondLayer(inputSkin);
-
-    const rawSkin = await inputSkin.toRaw();
-
-    const expectedSkin = await (await ImageManipulator.createByImage(await readTestResource('skins/modern-red-normalized.png'))).toRaw();
-    expect(rawSkin.info).toEqual(expectedSkin.info);
-    expect(rawSkin.data).toEqual(expectedSkin.data);
-  });
-
   test.each([
     [100, 100],
     [32, 32],

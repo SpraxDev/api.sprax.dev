@@ -40,21 +40,6 @@ export default class MinecraftSkinNormalizer {
     return skin;
   }
 
-  enforceMinMaxAlphaOnSecondLayer(skinImageManipulator: SkinImageManipulator): void {
-    const black = { r: 0, g: 0, b: 0, alpha: 0 };
-
-    for (const area of MinecraftSkinNormalizer.SECOND_SKIN_LAYER_AREAS) {
-      for (let i = 0; i < area.w; ++i) {
-        for (let j = 0; j < area.h; ++j) {
-          const x = area.x + i;
-          const y = area.y + j;
-          const color = skinImageManipulator.getColor(x, y);
-          skinImageManipulator.setColor(x, y, color.alpha > 0 ? { ...color, alpha: 255 } : black);
-        }
-      }
-    }
-  }
-
   private async upgradeSkin(skinImageManipulator: SkinImageManipulator): Promise<SkinImageManipulator> {
     if (skinImageManipulator.height !== 32) {
       return skinImageManipulator;

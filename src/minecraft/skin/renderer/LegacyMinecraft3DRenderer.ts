@@ -92,7 +92,6 @@ export default class LegacyMinecraft3DRenderer {
 
   async renderSkin(skinTexture: SkinImageManipulator, area: 'head' | 'body', overlay: boolean, alex: boolean): Promise<ImageManipulator> {
     const normalizedTexture = await this.skinNormalizer.normalizeSkin(skinTexture);
-    this.skinNormalizer.enforceMinMaxAlphaOnSecondLayer(normalizedTexture);
 
     let cam: Camera;
     let model: Model;
