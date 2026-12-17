@@ -26,18 +26,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install system packages needed for headless gl
+      - name: Install Xvfb so headless gl renders with Mesa like in production
         run: >-
           sudo apt-get update &&
           sudo apt-get install -y
-          build-essential
-          libgl1-mesa-dri
-          libglew-dev
-          libglu1-mesa-dev
-          libosmesa6
-          libxi-dev
-          mesa-utils
-          pkg-config
+          xauth
+          xvfb
 
       - uses: actions/setup-node@v7
         with:
