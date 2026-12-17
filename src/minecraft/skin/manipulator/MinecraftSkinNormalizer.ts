@@ -50,6 +50,9 @@ export default class MinecraftSkinNormalizer {
     // head
     newImageManipulator.drawSubImg(skinImageManipulator, 8, 0, 16, 8, 8, 0);
     newImageManipulator.drawSubImg(skinImageManipulator, 0, 8, 32, 8, 0, 8);
+    if (this.legacySkinHasHat(skinImageManipulator)) {
+      newImageManipulator.drawSubImg(skinImageManipulator, 32, 0, 32, 16, 32, 0);
+    }
 
     // body
     newImageManipulator.drawSubImg(skinImageManipulator, 0, 20, 56, 12, 0, 20);
@@ -73,6 +76,18 @@ export default class MinecraftSkinNormalizer {
     newImageManipulator.drawSubImageFlipped(skinImageManipulator, 40, 20, 4, 12, 40, 52);
 
     return newImageManipulator;
+  }
+
+  // Minecraft 26.4.1 only keeps the hat of a legacy skin, if its right half is not fully opaque (SkinTextureDownloader#doNotchTransparencyHack)
+  private legacySkinHasHat(legacySkin: SkinImageManipulator): boolean {
+    for (let x = 32; x < 64; ++x) {
+      for (let y = 0; y < 32; ++y) {
+        if (legacySkin.getColor(x, y).alpha < 128) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private removeUnusedSkinParts(skinImageManipulator: SkinImageManipulator): void {
