@@ -34,8 +34,8 @@ export default class MinecraftSkinNormalizer {
 
   async normalizeSkin(skin: SkinImageManipulator): Promise<SkinImageManipulator> {
     skin = await this.upgradeSkin(skin);
-    this.removeUnusedSkinParts(skin);
     this.correctAlphaForFirstSkinLayer(skin);
+    this.removeUnusedSkinParts(skin);
 
     return skin;
   }
@@ -47,33 +47,27 @@ export default class MinecraftSkinNormalizer {
 
     const newImageManipulator = await SkinImageManipulator.createEmpty();
 
-    // head
-    newImageManipulator.drawSubImg(skinImageManipulator, 8, 0, 16, 8, 8, 0);
-    newImageManipulator.drawSubImg(skinImageManipulator, 0, 8, 32, 8, 0, 8);
-    if (this.legacySkinHasHat(skinImageManipulator)) {
-      newImageManipulator.drawSubImg(skinImageManipulator, 32, 0, 32, 16, 32, 0);
+    newImageManipulator.drawImage(skinImageManipulator, 0, 0);
+    if (!this.legacySkinHasHat(skinImageManipulator)) {
+      newImageManipulator.drawRect(32, 0, 32, 16, { r: 0, g: 0, b: 0, alpha: 0 });
     }
-
-    // body
-    newImageManipulator.drawSubImg(skinImageManipulator, 0, 20, 56, 12, 0, 20);
-    newImageManipulator.drawSubImg(skinImageManipulator, 4, 16, 8, 4, 4, 16);
-    newImageManipulator.drawSubImg(skinImageManipulator, 20, 16, 16, 4, 20, 16);
-    newImageManipulator.drawSubImg(skinImageManipulator, 44, 16, 8, 4, 44, 16);
+    // Has to happen before mirroring, as invisible pixels are not copied and would lose their hidden color
+    this.correctAlphaForFirstSkinLayer(newImageManipulator);
 
     // left arm/leg
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 8, 16, 4, 4, 24, 48);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 4, 16, 4, 4, 20, 48);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 44, 16, 4, 4, 36, 48);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 48, 16, 4, 4, 40, 48);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 4, 20, 4, 12, 20, 52);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 8, 20, 4, 12, 16, 52);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 12, 20, 4, 12, 28, 52);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 0, 20, 4, 12, 24, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 8, 16, 4, 4, 24, 48);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 4, 16, 4, 4, 20, 48);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 44, 16, 4, 4, 36, 48);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 48, 16, 4, 4, 40, 48);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 4, 20, 4, 12, 20, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 8, 20, 4, 12, 16, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 12, 20, 4, 12, 28, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 0, 20, 4, 12, 24, 52);
 
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 44, 20, 4, 12, 36, 52);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 48, 20, 4, 12, 32, 52);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 52, 20, 4, 12, 44, 52);
-    newImageManipulator.drawSubImageFlipped(skinImageManipulator, 40, 20, 4, 12, 40, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 44, 20, 4, 12, 36, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 48, 20, 4, 12, 32, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 52, 20, 4, 12, 44, 52);
+    newImageManipulator.drawSubImageFlipped(newImageManipulator, 40, 20, 4, 12, 40, 52);
 
     return newImageManipulator;
   }
@@ -128,16 +122,14 @@ export default class MinecraftSkinNormalizer {
     }
   }
 
+  // Minecraft 26.4.1 makes the first layer opaque without touching its color, revealing the hidden color of invisible pixels (SkinTextureDownloader#setNoAlpha)
   private correctAlphaForFirstSkinLayer(skinImageManipulator: SkinImageManipulator): void {
-    const black: Color = { r: 0, g: 0, b: 0, alpha: 255 };
-
     for (const area of MinecraftSkinNormalizer.FIRST_SKIN_LAYER_AREAS) {
       for (let i = 0; i < area.w; ++i) {
         for (let j = 0; j < area.h; ++j) {
           const x = area.x + i;
           const y = area.y + j;
-          const color = skinImageManipulator.getColor(x, y);
-          skinImageManipulator.setColor(x, y, color.alpha > 0 ? { ...color, alpha: 255 } : black);
+          skinImageManipulator.setColor(x, y, { ...skinImageManipulator.getColor(x, y), alpha: 255 });
         }
       }
     }

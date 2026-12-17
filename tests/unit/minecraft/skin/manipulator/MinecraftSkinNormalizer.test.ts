@@ -101,7 +101,7 @@ describe('MinecraftSkinNormalizer', () => {
     expect(normalizedSkinBuffer.data).toEqual(expectedSkin.data);
   });
 
-  test.each([64, 32])('Invisible pixels do not hold any color information (64x%j px)', async (height: number) => {
+  test.each([64, 32])('Invisible pixels only keep their color on the first layer, where they become visible (64x%j px)', async (height: number) => {
     const inputSkin = await ImageManipulator.createEmpty(64, height);
     inputSkin.drawRect(0, 0, 64, height, { r: 255, g: 0, b: 0, alpha: 0 });
     const inputSkinBytes = await inputSkin.toPngBuffer();
@@ -109,9 +109,20 @@ describe('MinecraftSkinNormalizer', () => {
     const normalizedSkin = await new MinecraftSkinNormalizer().normalizeSkin(await SkinImageManipulator.createByImage(inputSkinBytes));
     const normalizedSkinBuffer = await normalizedSkin.toRaw();
 
-    const expectedSkin = await (await ImageManipulator.createByImage(await readTestResource('skins/legacy-black-normalized.png'))).toRaw();
+    const expectedSkin = await (await ImageManipulator.createByImage(await readTestResource('skins/legacy-red-normalized.png'))).toRaw();
     expect(normalizedSkinBuffer.info).toEqual(expectedSkin.info);
     expect(normalizedSkinBuffer.data).toEqual(expectedSkin.data);
+  });
+
+  test('Upgrading a legacy skin mirrors the hidden color of invisible first layer pixels', async () => {
+    const legacySkin = await ImageManipulator.createEmpty(64, 32);
+    legacySkin.drawRect(0, 0, 64, 32, { r: 0, g: 255, b: 0, alpha: 255 });
+    legacySkin.setColor(4, 20, { r: 18, g: 52, b: 86, alpha: 0 });
+
+    const normalizedSkin = await new MinecraftSkinNormalizer().normalizeSkin(await SkinImageManipulator.createByImage(await legacySkin.toPngBuffer()));
+
+    expect(normalizedSkin.getColor(4, 20)).toEqual({ r: 18, g: 52, b: 86, alpha: 255 });
+    expect(normalizedSkin.getColor(23, 52)).toEqual({ r: 18, g: 52, b: 86, alpha: 255 });
   });
 
   test.each([
