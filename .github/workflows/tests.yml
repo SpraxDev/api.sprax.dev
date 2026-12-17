@@ -35,7 +35,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
 
       - name: Install project dependencies
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-node@v7
         if: env.SONAR_TOKEN != ''
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
 
       - name: Install project dependencies for type resolution
