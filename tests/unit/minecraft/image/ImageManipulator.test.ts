@@ -162,26 +162,14 @@ describe('drawing with images', () => {
     expect(() => image.drawImage(testImage, 0, 0)).toThrow();
   });
 
-  test.each(
-    [
-      ['replace', true],
-      ['replace', false],
-      ['replace', undefined],
-      ['add', true],
-      ['add', false],
-      ['add', undefined],
-      [undefined, true],
-      [undefined, false],
-      [undefined, undefined],
-    ] satisfies (['replace' | 'add' | undefined, boolean | undefined])[],
-  )('#drawSubImg with mode=%j and ignoreAlpha=%j', async (mode: 'replace' | 'add' | undefined, ignoreAlpha: boolean | undefined) => {
+  test.each([true, false, undefined])('#drawSubImg with ignoreAlpha=%j', async (ignoreAlpha: boolean | undefined) => {
     const image = await ImageManipulator.createEmpty(2, 2);
 
     const testImageBytes = await readTestResource('rgb-test.png');
     const testImage = await ImageManipulator.createByImage(testImageBytes);
 
-    image.drawSubImg(testImage, 0, 0, 2, 1, 0, 1, ignoreAlpha, mode);
-    image.drawSubImg(testImage, 0, 1, 2, 1, 0, 0, ignoreAlpha, mode);
+    image.drawSubImg(testImage, 0, 0, 2, 1, 0, 1, ignoreAlpha);
+    image.drawSubImg(testImage, 0, 1, 2, 1, 0, 0, ignoreAlpha);
 
     const rawImage = await image.toRaw();
     expect(rawImage.data).toEqual(Buffer.from([

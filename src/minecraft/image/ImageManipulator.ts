@@ -62,7 +62,6 @@ export default class ImageManipulator {
     targetX: number,
     targetY: number,
     ignoreAlpha: boolean = false,
-    mode: 'replace' | 'add' = 'replace',
   ): void {
     for (let i = 0; i < width; ++i) {
       for (let j = 0; j < height; ++j) {
@@ -71,12 +70,7 @@ export default class ImageManipulator {
 
         const color = imageToDraw.getColor(subX + i, subY + j);
         if (newTargetX <= this.width && newTargetY <= this.height && color.alpha > 0) {
-          let newColor = { r: color.r, g: color.g, b: color.b, alpha: ignoreAlpha ? 255 : color.alpha };
-          if (mode == 'add') {
-            newColor = ImageManipulator.mergeColors(this.getColor(newTargetX, newTargetY), newColor);
-          }
-
-          this.setColor(newTargetX, newTargetY, newColor);
+          this.setColor(newTargetX, newTargetY, { r: color.r, g: color.g, b: color.b, alpha: ignoreAlpha ? 255 : color.alpha });
         }
       }
     }
