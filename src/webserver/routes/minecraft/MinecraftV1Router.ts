@@ -266,22 +266,11 @@ export default class MinecraftV1Router implements Router {
     requestedRawSkin: boolean,
     is3d: boolean = false,
   ): Promise<{ pngBody: Buffer; skinArea: 'head' | 'body' | null; forceDownload: boolean }> {
-    function parseSkinArea(input: unknown): 'head' | 'body' | null {
-      if (input == null) {
-        return null;
-      }
-
-      if (input !== 'head' && input !== 'body') {
-        throw ApiV1BadRequestError.missingOrInvalidUrlParameter('skinArea', 'Equal (ignore case) one of the following: "HEAD", "BODY"');
-      }
-      return input;
-    }
-
     const userInputOverlay = (request.query as any).overlay;
     const userInputSlim = (request.query as any).slim;
     const userInputSize = (request.query as any).size;
 
-    const requestedSkinArea = parseSkinArea((request.params as any).skinArea);
+    const requestedSkinArea = this.parseSkinArea((request.params as any).skinArea);
     if (userInputOverlay != null && requestedSkinArea == null) {
       throw new ApiV1BadRequestError('Cannot use "overlay" when just requesting the skin file (without "skinArea" or "3d")');
     }
@@ -338,6 +327,17 @@ export default class MinecraftV1Router implements Router {
       return this.legacyMinecraft3DRenderer.renderSkin(skin, area, overlay, slimModel);
     }
     return this.legacyMinecraft3DRenderer.renderSkin(skin, area, overlay, slimModel);
+  }
+
+  private parseSkinArea(input: unknown): 'head' | 'body' | null {
+    if (input == null) {
+      return null;
+    }
+
+    if (input !== 'head' && input !== 'body') {
+      throw ApiV1BadRequestError.missingOrInvalidUrlParameter('skinArea', 'Equal (ignore case) one of the following: "HEAD", "BODY"');
+    }
+    return input;
   }
 
   private parseBoolean(input: unknown): boolean | null {

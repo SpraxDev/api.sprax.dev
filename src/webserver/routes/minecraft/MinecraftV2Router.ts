@@ -122,38 +122,11 @@ export default class MinecraftV2Router implements Router {
   }
 
   private async processSkinRequest(request: FastifyRequest, skin: Skin, renderSlim: boolean): Promise<{ pngBody: Buffer, skinArea: 'head' | 'body' | null, forceDownload: boolean }> {
-    function parseSkinArea(input: unknown): 'head' | 'body' | null {
-      if (input == null) {
-        return null;
-      }
-
-      if (input !== 'head' && input !== 'body') {
-        throw new BadRequestError(`Only supports "head" or "body" as skin area but got ${JSON.stringify(input)}`);
-      }
-      return input;
-    }
-
-    function parseInteger(input: unknown): number | null {
-      if (input == null) {
-        return null;
-      }
-
-      if (typeof input !== 'string' || !/^\d+$/.test(input)) {
-        throw new BadRequestError(`Expected a number but got ${JSON.stringify(input)}`);
-      }
-
-      const result = Number.parseInt(input, 10);
-      if (Number.isFinite(result)) {
-        return result;
-      }
-      throw new BadRequestError(`Expected a number but got ${JSON.stringify(input)}`);
-    }
-
     const userInputOverlay = (request.query as any).overlay;
     const userInputSlim = (request.query as any).slim;
     const userInputSize = (request.query as any).size;
 
-    const requestedSkinArea = parseSkinArea((request.params as any).skinArea);
+    const requestedSkinArea = this.parseSkinArea((request.params as any).skinArea);
     if (userInputOverlay != null && requestedSkinArea == null) {
       throw new BadRequestError('Cannot use "overlay" when just requesting the skin file (without "skinArea" or "3d")');
     }
@@ -168,7 +141,7 @@ export default class MinecraftV2Router implements Router {
     }
 
     const renderOverlay = this.parseBoolean(userInputOverlay) ?? true;
-    const renderSize = parseInteger(userInputSize) ?? 512;
+    const renderSize = this.parseInteger(userInputSize) ?? 512;
     const forceDownload = this.parseBoolean((request.query as any).download) ?? false;
 
     if (renderSize != null && (renderSize < 8 || renderSize > 1024)) {
@@ -191,6 +164,33 @@ export default class MinecraftV2Router implements Router {
       skinArea: requestedSkinArea,
       forceDownload,
     };
+  }
+
+  private parseSkinArea(input: unknown): 'head' | 'body' | null {
+    if (input == null) {
+      return null;
+    }
+
+    if (input !== 'head' && input !== 'body') {
+      throw new BadRequestError(`Only supports "head" or "body" as skin area but got ${JSON.stringify(input)}`);
+    }
+    return input;
+  }
+
+  private parseInteger(input: unknown): number | null {
+    if (input == null) {
+      return null;
+    }
+
+    if (typeof input !== 'string' || !/^\d+$/.test(input)) {
+      throw new BadRequestError(`Expected a number but got ${JSON.stringify(input)}`);
+    }
+
+    const result = Number.parseInt(input, 10);
+    if (Number.isFinite(result)) {
+      return result;
+    }
+    throw new BadRequestError(`Expected a number but got ${JSON.stringify(input)}`);
   }
 
   private parseBoolean(input: unknown): boolean | null {
