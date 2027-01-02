@@ -28,7 +28,7 @@ export default class DatabaseClient extends PrismaClient implements Disposable {
 
   async runDatabaseMigrations(): Promise<void> {
     const dbMigrations = ChildProcess.spawnSync(
-      'node',
+      process.execPath,
       ['node_modules/.bin/prisma', 'migrate', 'deploy'],
       { stdio: 'inherit', cwd: APP_ROOT_DIR },
     );
