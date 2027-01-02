@@ -58,7 +58,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@questdb/nodejs-client": "^5.0.0",
-    "@sentry/node": "^11.28.0",
+    "@sentry/node": "^11.30.0",
     "@spraxdev/node-commons": "github:SpraxDev/Node-Commons#e5d74004625dde92750a66e7c6c58cea0fa5373a",
     "fastify": "^5.12.10",
     "fastify-type-provider-zod": "^7.0.0",
@@ -85,7 +85,7 @@
   },
   "allowScripts": {
     "gl@10.0.0-rc.2": true,
-    "@swc/core@1.16.31": true,
+    "@swc/core@1.16.32": true,
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true
   }
