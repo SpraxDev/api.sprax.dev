@@ -39,11 +39,7 @@ export default class TaskScheduler implements Disposable {
 
   runRepeating(callback: () => Promise<void> | void, intervalMillis: number): void {
     this.intervalTimeouts.push(setInterval(() => {
-      try {
-        callback();
-      } catch (err: any) {
-        SentrySdk.logAndCaptureError(err);
-      }
+      Promise.try(callback).catch(SentrySdk.logAndCaptureError);
     }, intervalMillis));
   }
 
