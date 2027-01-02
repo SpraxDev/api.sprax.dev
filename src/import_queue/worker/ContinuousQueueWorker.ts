@@ -43,7 +43,7 @@ export default class ContinuousQueueWorker {
   ) {
   }
 
-  async start(): Promise<void> {
+  start(): void {
     const tasksPerMinute = this.appConfiguration.config.importTasksPerMinute;
     const { tickIntervalMs, maxConcurrentTicks } = deriveWorkerSchedule(tasksPerMinute);
 

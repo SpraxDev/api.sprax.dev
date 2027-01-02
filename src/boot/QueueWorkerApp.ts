@@ -18,7 +18,6 @@ export default class QueueWorkerApp implements App {
     this.taskScheduler = container.resolve(TaskScheduler);
     this.taskScheduler.start(false);
 
-    //noinspection ES6MissingAwait
     container
       .resolve(ContinuousQueueWorker)
       .start();
