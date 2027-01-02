@@ -113,7 +113,7 @@ describe('SimpleHttpClient GET requests', () => {
     expect(response.statusCode).toBe(200);
   });
 
-  test('Sending request with headers can overwrite default headers', async () => {
+  test('Query parameters are sent with the request', async () => {
     const response = await httpClient.get('https://test-hostname/with-query', {
       query: {
         param: 'value',
