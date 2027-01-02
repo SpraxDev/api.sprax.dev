@@ -95,7 +95,7 @@ export default class ServerBlocklistService {
     let currentHost = host;
     hostHashes.set(...this.hashHost(currentHost));
 
-    while (currentHost.lastIndexOf('.') !== -1) {
+    while (currentHost.includes('.')) {
       currentHost = currentHost.substring(0, currentHost.lastIndexOf('.'));
       hostHashes.set(...this.hashHost(`${currentHost}.*`));
     }
@@ -109,7 +109,7 @@ export default class ServerBlocklistService {
     hostHashes.set(...this.hashHost(currentHost));
     hostHashes.set(...this.hashHost(`*.${currentHost}`));
 
-    while (currentHost.indexOf('.') !== -1) {
+    while (currentHost.includes('.')) {
       currentHost = currentHost.substring(currentHost.indexOf('.') + 1);
       if (currentHost.includes('.')) {
         hostHashes.set(...this.hashHost(`${currentHost}`));
@@ -153,7 +153,7 @@ export default class ServerBlocklistService {
     while (host.endsWith('.')) {
       host = host.substring(0, host.length - 1);
     }
-    if (host.lastIndexOf(':') !== -1) {
+    if (host.includes(':')) {
       const port = host.substring(host.lastIndexOf(':') + 1);
       if (/^\d+$/.test(port)) {
         host = host.substring(0, host.lastIndexOf(':'));

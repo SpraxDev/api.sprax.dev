@@ -14,9 +14,7 @@ export default class ThirdPartyMinecraftApiClient {
 
   // FIXME: Because of circular dependencies, we need to lazy load this dependency (Find a better way to do this)
   private get minecraftProfileService(): MinecraftProfileService {
-    if (this._minecraftProfileService === undefined) {
-      this._minecraftProfileService = container.resolve(MinecraftProfileService);
-    }
+    this._minecraftProfileService ??= container.resolve(MinecraftProfileService);
     return this._minecraftProfileService;
   }
 
@@ -43,7 +41,7 @@ export default class ThirdPartyMinecraftApiClient {
       throw new Error(`Failed to get UUID for username '${username}' from mcproxy.dev (Expected status 200 or 404): {body=${response.parseBodyAsText()}}`);
     }
 
-    if (typeof responseBody.data !== 'object' || responseBody.data === null || typeof responseBody.data.id !== 'string') {
+    if (typeof responseBody.data?.id !== 'string') {
       throw new Error(`Failed to get UUID for username '${username}' from mcproxy.dev (Expected data.id to be of type string): {body=${response.parseBodyAsText()}}`);
     }
 

@@ -19,7 +19,7 @@ export default class UpdateMinecraftServerBlocklistTask extends Task {
     const blocklist = await this.minecraftApiClient.fetchListOfBlockedServers();
     const contentHash = this.hashBlocklist(blocklist);
 
-    if (this.lastContentHash != null && this.lastContentHash.equals(contentHash)) {
+    if (this.lastContentHash?.equals(contentHash)) {
       return;
     }
 

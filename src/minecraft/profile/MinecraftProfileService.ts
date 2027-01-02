@@ -111,7 +111,7 @@ export default class MinecraftProfileService {
 
     if (profileInDatabase != null) {
       const profileCandidate = await this.executeLookupByUuid(profileInDatabase.profile.id);
-      if (profileCandidate != null && profileCandidate.profile.name === profileInDatabase.profile.name) {
+      if (profileCandidate?.profile.name === profileInDatabase.profile.name) {
         return profileCandidate;
       }
     }

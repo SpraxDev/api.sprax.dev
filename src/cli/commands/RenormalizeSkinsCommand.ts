@@ -69,7 +69,7 @@ export default class RenormalizeSkinsCommand implements CliCommand {
       for (const skin of skins) {
         await this.renormalizeSkinAndCount(skin, dryRun, result);
       }
-      lastSkinId = skins[skins.length - 1].id;
+      lastSkinId = skins.at(-1)!.id;
       console.log(`Processed ${result.processedSkins} skins (${result.relinked} relinked, ${result.errored} errored)`);
     }
 

@@ -48,7 +48,7 @@ export default class RandomRouter implements Router {
       }
 
       if (randomSkinResult.data.length !== 1) {
-        throw Error('Expected exactly one random skin from the database');
+        throw new Error('Expected exactly one random skin from the database');
       }
 
       const randomSkin = randomSkinResult.data[0];

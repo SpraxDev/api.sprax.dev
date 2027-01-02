@@ -44,7 +44,7 @@ export default class ServerTiming {
         result += ', ';
       }
 
-      result += `${timing.name};${timing.description ? `desc="${timing.description.replace(/"/g, '\\"')}";` : ''}dur=${Number(timing.nanos) * 0.000001}`;
+      result += `${timing.name};${timing.description ? `desc="${timing.description.replaceAll('"', '\\"')}";` : ''}dur=${Number(timing.nanos) * 0.000001}`;
     }
 
     return result;

@@ -32,7 +32,7 @@ export default class CommandExecutor {
   private printCommandList(): void {
     console.log('Available commands:');
     for (const cmd of this.cliCommands) {
-      console.log(`  ${cmd.commandUsage.replace(/\n/g, '\n  ')}`);
+      console.log(`  ${cmd.commandUsage.replaceAll('\n', '\n  ')}`);
     }
   }
 }

@@ -13,9 +13,7 @@ export default class ProfileSeenNamePersister {
     const nameLowercase = name.toLowerCase();
 
     await this.databaseClient.$transaction(async (transaction) => {
-      if (seenAt == null) {
-        seenAt = await this.databaseClient.fetchNow(transaction);
-      }
+      seenAt ??= await this.databaseClient.fetchNow(transaction);
 
       const existingNameSeenEntry = await transaction.profileSeenName.findUnique({
         where: { profileId_nameLowercase: { profileId, nameLowercase } },
